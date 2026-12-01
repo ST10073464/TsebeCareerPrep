@@ -1,0 +1,3 @@
+CategoryName,CategoryDescription,Question,Answer,Difficulty,Active
+Administration,,How do you manage several urgent office requests?,I assess urgency and deadlines.,Beginner,TRUE
+Import Error Demo,This category should not be created because this file has an invalid row.,,This answer has no question.,Beginner,TRUE

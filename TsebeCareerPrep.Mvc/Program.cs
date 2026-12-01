@@ -40,6 +40,14 @@ builder.Services.AddControllersWithViews();
 
 builder.Services.AddHttpContextAccessor();
 
+builder.Services.AddHttpClient("WebsiteAnalytics", client =>
+{
+    var apiBaseUrl = builder.Configuration["ApiSettings:BaseUrl"]
+        ?? throw new InvalidOperationException("API BaseUrl is not configured.");
+    client.BaseAddress = new Uri(apiBaseUrl);
+    client.Timeout = TimeSpan.FromSeconds(3);
+});
+
 
 // ======================================================
 // 3. INTERVIEW CATEGORY API SERVICE
@@ -72,6 +80,7 @@ builder.Services.AddHttpClient<
                 "API BaseUrl is not configured.");
 
         client.BaseAddress = new Uri(apiBaseUrl);
+        client.Timeout = TimeSpan.FromSeconds(30);
     })
     .ConfigurePrimaryHttpMessageHandler(() =>
         new HttpClientHandler
@@ -176,6 +185,8 @@ app.UseRouting();
 app.UseAuthentication();
 
 app.UseAuthorization();
+
+app.UseMiddleware<TsebeCareerPrep.Mvc.Middleware.WebsiteActivityMiddleware>();
 
 
 // ======================================================

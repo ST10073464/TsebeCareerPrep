@@ -15,6 +15,21 @@
 
     <div class="row g-4">
 
+        @if (User.IsInRole("SuperAdministrator"))
+        {
+            <div class="col-md-6 col-xl-4">
+                <div class="card h-100 shadow-sm border-primary">
+                    <div class="card-body p-4 d-flex flex-column">
+                        <h4 class="fw-bold">Bulk Import Questions</h4>
+                        <p class="text-muted">Upload a spreadsheet saved as CSV to add many interview questions at once.</p>
+                        <div class="mt-auto">
+                            <a asp-controller="AdminQuestionImport" asp-action="Index" class="btn btn-primary">Import Questions</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
         <!-- Interview Questions Management -->
         <div class="col-md-6 col-xl-4">
             <div class="card h-100 shadow-sm">
@@ -65,6 +80,15 @@
 
                 </div>
             </div>
+        </div>
+
+        <!-- Website activity analytics -->
+        <div class="col-md-6 col-xl-4">
+            <div class="card h-100 shadow-sm"><div class="card-body p-4 d-flex flex-column">
+                <h4 class="fw-bold">Website Activity</h4>
+                <p class="text-muted">Review public visits, popular interview categories, and user suggestions.</p>
+                <div class="mt-auto"><a asp-controller="AdminWebsiteInsights" asp-action="Index" class="btn btn-primary">View Website Activity</a></div>
+            </div></div>
         </div>
 
         <!-- Administrator Reporting -->

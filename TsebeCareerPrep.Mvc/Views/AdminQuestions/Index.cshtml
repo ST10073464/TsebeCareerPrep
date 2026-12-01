@@ -64,6 +64,10 @@
                    class="btn btn-primary">
                     + Create Question
                 </a>
+                @if (User.IsInRole("SuperAdministrator"))
+                {
+                    <a asp-controller="AdminQuestionImport" asp-action="Index" class="btn btn-outline-primary">Bulk Import</a>
+                }
             </div>
 
             @if (questions.Count == 0)

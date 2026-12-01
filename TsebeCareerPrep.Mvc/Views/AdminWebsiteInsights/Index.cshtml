@@ -1,0 +1,20 @@
+@model TsebeCareerPrep.Mvc.Controllers.AdminWebsiteInsightsController.Overview
+@{ ViewData["Title"] = "Website Activity"; var feedback = ViewBag.Feedback as IEnumerable<TsebeCareerPrep.Mvc.Controllers.AdminWebsiteInsightsController.SuggestionRow> ?? Array.Empty<TsebeCareerPrep.Mvc.Controllers.AdminWebsiteInsightsController.SuggestionRow>(); }
+<div class="container py-5">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4"><div><h1 class="fw-bold">Website Activity</h1><p class="text-muted">Visits and interview category usage for the last 30 days.</p></div><a asp-controller="Admin" asp-action="Index" class="btn btn-outline-secondary flex-shrink-0 text-nowrap">Back to dashboard</a></div>
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3"><div class="card card-body h-100"><span class="text-muted">Page visits (30 days)</span><strong class="fs-2">@Model.TotalVisits30Days</strong></div></div>
+        <div class="col-6 col-lg-3"><div class="card card-body h-100"><span class="text-muted">Unique visitors (30 days)</span><strong class="fs-2">@Model.UniqueVisitors30Days</strong></div></div>
+        <div class="col-6 col-lg-3"><div class="card card-body h-100"><span class="text-muted">All-time page visits</span><strong class="fs-2">@Model.TotalVisits</strong></div></div>
+        <div class="col-6 col-lg-3"><div class="card card-body h-100"><span class="text-muted">New suggestions</span><strong class="fs-2">@Model.NewSuggestions</strong></div></div>
+    </div>
+    <p class="text-muted">Recorded user actions this month: <strong>@Model.TotalActions30Days</strong>. Activity records store page paths, not search terms, passwords, or submitted form contents.</p>
+    <div class="card card-body mb-4"><h2 class="h4">Most used categories</h2><p class="text-muted">Ranked by interview sessions started in the last 30 days.</p>
+        @if (Model.TopCategories30Days.Count == 0) { <p class="mb-0">No interview sessions recorded yet.</p> }
+        else { <div class="table-responsive"><table class="table"><thead><tr><th>Category</th><th>Sessions</th></tr></thead><tbody>@foreach (var item in Model.TopCategories30Days) { <tr><td>@item.Category</td><td>@item.Sessions</td></tr> }</tbody></table></div> }
+    </div>
+    <div class="card card-body"><h2 class="h4">User suggestions</h2>
+        @if (!feedback.Any()) { <p class="text-muted mb-0">No suggestions yet.</p> }
+        else { @foreach (var suggestion in feedback) { <div class="border rounded p-3 mb-2"><p class="mb-1">@suggestion.Message</p><small class="text-muted">@suggestion.SubmittedUtc.ToLocalTime().ToString("g") · @suggestion.Status</small></div> } }
+    </div>
+</div>

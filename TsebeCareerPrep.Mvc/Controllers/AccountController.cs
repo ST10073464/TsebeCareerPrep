@@ -280,7 +280,11 @@ namespace TsebeCareerPrep.Mvc.Controllers
 
                 new Claim(
                     ClaimTypes.Role,
-                    loginResult.User.Role)
+                    loginResult.User.Role),
+
+                new Claim(
+                    "tsebe:admin-session-id",
+                    Guid.NewGuid().ToString("N"))
             };
 
             var identity = new ClaimsIdentity(

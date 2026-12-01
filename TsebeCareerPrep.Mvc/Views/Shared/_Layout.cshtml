@@ -54,7 +54,7 @@
         var showAdminNavigation = canManage &&
             (isAdminArea || isPrivacyPage);
 
-        var roleLabel = isSuperAdministrator ? "Super Admin" :
+        var roleLabel = isSuperAdministrator ? "Superadmin" :
             isAdministrator ? "Admin" :
             User.IsInRole("Candidate") ? "Candidate" : "User";
 
@@ -136,6 +136,7 @@
                             <li class="nav-item"><a class="nav-link" asp-controller="AdminQuestions" asp-action="Index">Questions</a></li>
                             <li class="nav-item"><a class="nav-link" asp-controller="AdminCategories" asp-action="Index">Categories</a></li>
                             <li class="nav-item"><a class="nav-link" asp-controller="AdminReports" asp-action="Index">Reports</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="AdminWebsiteInsights" asp-action="Index">Website Activity</a></li>
                             <li class="nav-item"><a class="nav-link" asp-controller="AdminUsers" asp-action="Index">Users</a></li>
                         }
                         else
@@ -144,6 +145,7 @@
                             {
                                 <li class="nav-item"><a class="nav-link" asp-controller="Home" asp-action="Index">Home</a></li>
                             }
+                        <li class="nav-item"><a class="nav-link" asp-controller="Suggestions" asp-action="Index">Suggestions</a></li>
                             <li class="nav-item"><a class="nav-link" asp-controller="InterviewCategories" asp-action="Index">Interview Practice</a></li>
                             @if (isAuthenticated)
                             {
@@ -171,7 +173,7 @@
                             <li class="nav-item">
                                 <span class="nav-link text-secondary">
                                     @User.Identity?.Name
-                                    <span class="badge bg-light text-dark border ms-1">@roleLabel</span>
+                                    <span class="badge bg-success text-white border border-success ms-1">@roleLabel</span>
                                 </span>
                             </li>
 
@@ -372,6 +374,20 @@
         </div>
     </footer>
 
+    @if (User.IsInRole("Administrator") || User.IsInRole("SuperAdministrator"))
+    {
+        <div class="modal fade" id="adminIdleWarning" tabindex="-1" aria-labelledby="adminIdleWarningTitle" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+                <div class="modal-header"><h2 class="modal-title fs-5" id="adminIdleWarningTitle">You’re about to be signed out</h2></div>
+                <div class="modal-body">You’ve been inactive for a while. For security, you’ll be signed out in <strong id="adminIdleCountdown">5:00</strong>. Choose “Stay signed in” to continue working.</div>
+                <div class="modal-footer"><button type="button" class="btn btn-primary" id="adminStaySignedIn">Stay signed in</button></div>
+            </div></div>
+        </div>
+        <form id="adminIdleLogout" asp-controller="Account" asp-action="Logout" method="post" class="d-none">
+            @Html.AntiForgeryToken()
+        </form>
+    }
+
     <!-- Scripts -->
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
@@ -385,6 +401,56 @@
 
     <script src="~/js/change-highlighter.js"
         asp-append-version="true"></script>
+
+    @if (User.IsInRole("Administrator") || User.IsInRole("SuperAdministrator"))
+    {
+        <script>
+            (() => {
+                const idleLimit = 30 * 60 * 1000;
+                const warnAfter = 25 * 60 * 1000;
+                const activityKey = 'tsebe-admin-last-activity-@User.FindFirst("tsebe:admin-session-id")?.Value';
+                const modalElement = document.getElementById('adminIdleWarning');
+                const modal = bootstrap.Modal.getOrCreateInstance(modalElement, { backdrop: 'static', keyboard: false });
+                const countdown = document.getElementById('adminIdleCountdown');
+                const logoutForm = document.getElementById('adminIdleLogout');
+                let lastRecorded = 0;
+
+                if (!localStorage.getItem(activityKey)) localStorage.setItem(activityKey, String(Date.now()));
+
+                const recordActivity = () => {
+                    const now = Date.now();
+                    if (now - lastRecorded > 1000) {
+                        localStorage.setItem(activityKey, String(now));
+                        lastRecorded = now;
+                    }
+                    modal.hide();
+                };
+
+                ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(name =>
+                    document.addEventListener(name, recordActivity, { passive: true }));
+
+                document.getElementById('adminStaySignedIn').addEventListener('click', recordActivity);
+
+                window.addEventListener('storage', event => {
+                    if (event.key === activityKey) modal.hide();
+                });
+
+                window.setInterval(() => {
+                    const lastActivity = Number(localStorage.getItem(activityKey)) || Date.now();
+                    const idleFor = Date.now() - lastActivity;
+                    if (idleFor >= idleLimit) {
+                        logoutForm.requestSubmit();
+                        return;
+                    }
+                    if (idleFor >= warnAfter) {
+                        const secondsLeft = Math.ceil((idleLimit - idleFor) / 1000);
+                        countdown.textContent = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}`;
+                        modal.show();
+                    }
+                }, 1000);
+            })();
+        </script>
+    }
 
 </body>
 </html>

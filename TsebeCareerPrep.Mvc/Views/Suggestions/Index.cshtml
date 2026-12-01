@@ -1,0 +1,16 @@
+@model TsebeCareerPrep.Mvc.Controllers.SuggestionsController.SuggestionForm
+@{ ViewData["Title"] = "Send a Suggestion"; }
+<div class="container py-5"><div class="row justify-content-center"><div class="col-12 col-md-9 col-lg-7">
+    <h1 class="fw-bold">Help us improve</h1>
+    <p class="text-muted">Tell us what would make Tsebe CareerPrep more useful. Please don’t include passwords or sensitive personal information.</p>
+    @if (ViewBag.Success is string success) { <div class="alert alert-success" role="status">@success</div> }
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+    <form asp-action="Index" method="post" class="card card-body shadow-sm">
+        @Html.AntiForgeryToken()
+        <label asp-for="Message" class="form-label fw-semibold"></label>
+        <textarea asp-for="Message" class="form-control" rows="6" maxlength="2000" placeholder="Share your suggestion..."></textarea>
+        <span asp-validation-for="Message" class="text-danger small"></span>
+        <button type="submit" class="btn btn-primary mt-3 align-self-start">Send suggestion</button>
+    </form>
+</div></div></div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

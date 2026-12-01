@@ -19,6 +19,111 @@ namespace TsebeCareerPrep.Api.Controllers
             _context = context;
         }
 
+        public sealed class BulkQuestionImportRow
+        {
+            public int RowNumber { get; set; }
+            public string CategoryName { get; set; } = string.Empty;
+            public string? CategoryDescription { get; set; }
+            public string QuestionText { get; set; } = string.Empty;
+            public string? SuggestedAnswer { get; set; }
+            public string DifficultyLevel { get; set; } = "Beginner";
+            public bool IsActive { get; set; } = true;
+        }
+
+        [HttpPost("admin/import")]
+        [Authorize(Roles = "SuperAdministrator")]
+        public async Task<IActionResult> ImportQuestions(
+            [FromBody] List<BulkQuestionImportRow> rows)
+        {
+            if (rows.Count == 0 || rows.Count > 500)
+                return BadRequest(new { message = "Upload between 1 and 500 question rows." });
+
+            var rejected = new List<string>();
+            var levels = new[] { "Beginner", "Intermediate", "Advanced" };
+            var validRows = new List<BulkQuestionImportRow>();
+            for (var i = 0; i < rows.Count; i++)
+            {
+                var row = rows[i];
+                var line = row.RowNumber > 1 ? row.RowNumber : i + 2;
+                var rowErrors = new List<string>();
+                if (string.IsNullOrWhiteSpace(row.CategoryName) || row.CategoryName.Trim().Length > 100) rowErrors.Add("category name is required and must be at most 100 characters");
+                if (row.CategoryDescription?.Length > 500) rowErrors.Add("category description cannot exceed 500 characters");
+                if (string.IsNullOrWhiteSpace(row.QuestionText) || row.QuestionText.Trim().Length < 5 || row.QuestionText.Length > 1000) rowErrors.Add("question must be 5–1000 characters");
+                if (row.SuggestedAnswer?.Length > 2000) rowErrors.Add("answer cannot exceed 2000 characters");
+                if (!levels.Contains(row.DifficultyLevel, StringComparer.OrdinalIgnoreCase)) rowErrors.Add("difficulty must be Beginner, Intermediate, or Advanced");
+                if (rowErrors.Count > 0) rejected.Add($"Row {line}: {string.Join("; ", rowErrors)}.");
+                else validRows.Add(row);
+            }
+
+            if (validRows.Count == 0) return Ok(new { imported = 0, categoriesCreated = 0, createdCategoryNames = Array.Empty<string>(), categoriesReused = Array.Empty<string>(), duplicates = Array.Empty<string>(), rejected });
+
+            var strategy = _context.Database.CreateExecutionStrategy();
+            var categoriesCreated = 0;
+            var createdCategoryNames = new List<string>();
+            await strategy.ExecuteAsync(async () =>
+            {
+                await using var transaction = await _context.Database.BeginTransactionAsync();
+
+                var normalizedNames = validRows.Select(r => r.CategoryName.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                var existingCategories = await _context.InterviewCategories
+                    .Where(c => normalizedNames.Contains(c.Name))
+                    .ToListAsync();
+                categoriesCreated = 0;
+                createdCategoryNames.Clear();
+                var categoryMap = existingCategories.ToDictionary(
+                    c => c.Name.Trim(), c => c, StringComparer.OrdinalIgnoreCase);
+
+                foreach (var name in normalizedNames)
+                {
+                    if (categoryMap.TryGetValue(name, out var existingCategory))
+                    {
+                        existingCategory.IsActive = true;
+                        continue;
+                    }
+                    categoriesCreated++;
+                    createdCategoryNames.Add(name);
+                    var description = validRows.First(r => r.CategoryName.Trim().Equals(name, StringComparison.OrdinalIgnoreCase)).CategoryDescription?.Trim();
+                    var category = new InterviewCategory
+                    {
+                        Name = name,
+                        Description = string.IsNullOrWhiteSpace(description) ? $"Interview questions for {name}." : description,
+                        IsActive = true
+                    };
+                    _context.InterviewCategories.Add(category);
+                    categoryMap.Add(name, category);
+                }
+
+                await _context.SaveChangesAsync();
+                var existingText = await _context.InterviewQuestions
+                    .Where(q => categoryMap.Values.Select(c => c.Id).Contains(q.InterviewCategoryId))
+                    .Select(q => new { q.InterviewCategoryId, q.QuestionText })
+                    .ToListAsync();
+                var known = new HashSet<string>(existingText.Select(q => $"{q.InterviewCategoryId}:{q.QuestionText.Trim()}"), StringComparer.OrdinalIgnoreCase);
+                var questions = new List<InterviewQuestion>();
+                var duplicates = new List<string>();
+                foreach (var row in validRows)
+                {
+                    var categoryId = categoryMap[row.CategoryName.Trim()].Id;
+                    var key = $"{categoryId}:{row.QuestionText.Trim()}";
+                    if (!known.Add(key)) { duplicates.Add($"Row {row.RowNumber}: duplicate question in category '{row.CategoryName}'."); continue; }
+                    questions.Add(new InterviewQuestion
+                    {
+                        InterviewCategoryId = categoryId,
+                        QuestionText = row.QuestionText.Trim(),
+                        SuggestedAnswer = string.IsNullOrWhiteSpace(row.SuggestedAnswer) ? null : row.SuggestedAnswer.Trim(),
+                        DifficultyLevel = levels.First(level => level.Equals(row.DifficultyLevel, StringComparison.OrdinalIgnoreCase)),
+                        IsActive = row.IsActive
+                    });
+                }
+                _context.InterviewQuestions.AddRange(questions);
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+                HttpContext.Items["ImportResult"] = new { imported = questions.Count, categoriesCreated, createdCategoryNames, categoriesReused = existingCategories.Select(c => c.Name).ToArray(), duplicates, rejected };
+            });
+            return Ok(HttpContext.Items["ImportResult"]);
+        }
+
         // GET: api/InterviewQuestions
         [HttpGet]
         public async Task<IActionResult> GetQuestions()

@@ -35,39 +35,29 @@ namespace TsebeCareerPrep.Api.Data
         public DbSet<InterviewMisconceptionRule> InterviewMisconceptionRules
             => Set<InterviewMisconceptionRule>();
 
-        public DbSet<UserAdminAction> UserAdminActions
-            => Set<UserAdminAction>();
-
-        public DbSet<DeactivatedUser> DeactivatedUsers
-            => Set<DeactivatedUser>();
-
         // Stores the questions assigned to each interview session.
         // Question content is preserved independently of later edits.
         public DbSet<InterviewSessionQuestion> InterviewSessionQuestions
             => Set<InterviewSessionQuestion>();
+
+        public DbSet<WebsiteActivity> WebsiteActivities => Set<WebsiteActivity>();
+        public DbSet<UserSuggestion> UserSuggestions => Set<UserSuggestion>();
+        public DbSet<DeactivatedUser> DeactivatedUsers => Set<DeactivatedUser>();
+        public DbSet<UserAdminAction> UserAdminActions => Set<UserAdminAction>();
 
         protected override void OnModelCreating(
             ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
 
-            modelBuilder.Entity<UserAdminAction>()
-                .Property(a => a.TargetUserId).HasMaxLength(450).IsRequired();
-            modelBuilder.Entity<UserAdminAction>()
-                .Property(a => a.TargetEmail).HasMaxLength(256).IsRequired();
-            modelBuilder.Entity<UserAdminAction>()
-                .Property(a => a.Action).HasMaxLength(32).IsRequired();
-            modelBuilder.Entity<UserAdminAction>()
-                .Property(a => a.PerformedByUserId).HasMaxLength(450).IsRequired();
-            modelBuilder.Entity<UserAdminAction>()
-                .HasIndex(a => new { a.Action, a.OccurredUtc });
-
-            modelBuilder.Entity<DeactivatedUser>()
-                .HasKey(u => u.UserId);
-            modelBuilder.Entity<DeactivatedUser>()
-                .Property(u => u.UserId).HasMaxLength(450);
-            modelBuilder.Entity<DeactivatedUser>()
-                .Property(u => u.Email).HasMaxLength(256).IsRequired();
+            modelBuilder.Entity<DeactivatedUser>().HasKey(user => user.UserId);
+            modelBuilder.Entity<DeactivatedUser>().Property(user => user.UserId).HasMaxLength(450);
+            modelBuilder.Entity<DeactivatedUser>().Property(user => user.Email).HasMaxLength(256).IsRequired();
+            modelBuilder.Entity<UserAdminAction>().Property(action => action.TargetUserId).HasMaxLength(450).IsRequired();
+            modelBuilder.Entity<UserAdminAction>().Property(action => action.TargetEmail).HasMaxLength(256).IsRequired();
+            modelBuilder.Entity<UserAdminAction>().Property(action => action.Action).HasMaxLength(32).IsRequired();
+            modelBuilder.Entity<UserAdminAction>().Property(action => action.PerformedByUserId).HasMaxLength(450).IsRequired();
+            modelBuilder.Entity<UserAdminAction>().HasIndex(action => new { action.Action, action.OccurredUtc });
 
             // Protect interview session updates from concurrent writes.
             modelBuilder.Entity<InterviewSession>()
