@@ -1,68 +1,69 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 using TsebeCareerPrep.Api.Data;
 
 namespace TsebeCareerPrep.Api.Services;
 
 internal static class WebsiteActivityMigration
 {
-    private const string MigrationId = "20261201122955_AddWebsiteActivityAndSuggestions";
-    private const string LockName = "TsebeCareerPrep.WebsiteActivityMigration";
-
     public static async Task ApplyAsync(ApplicationDbContext db, ILogger logger)
     {
-        await db.Database.OpenConnectionAsync();
-        var connection = db.Database.GetDbConnection();
-        var locked = false;
+        // Only the two additive website activity tables are managed here.
+        // The transaction-scoped lock serializes startup across replicas.
+        await db.Database.ExecuteSqlRawAsync("""
+            SET XACT_ABORT ON;
+            BEGIN TRANSACTION;
+            BEGIN TRY
+                DECLARE @lockResult int;
+                EXEC @lockResult = sys.sp_getapplock
+                    @Resource = N'TsebeCareerPrep.WebsiteActivityMigration',
+                    @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 60000;
+                IF @lockResult < 0 THROW 50001, 'Could not acquire migration lock.', 1;
+                IF OBJECT_ID(N'dbo.__EFMigrationsHistory', N'U') IS NULL
+                    THROW 50002, 'Migration history is missing.', 1;
 
-        try
-        {
-            await using (var acquire = connection.CreateCommand())
-            {
-                acquire.CommandText = """
-                    DECLARE @result int;
-                    EXEC @result = sys.sp_getapplock
-                        @Resource = N'TsebeCareerPrep.WebsiteActivityMigration',
-                        @LockMode = 'Exclusive', @LockOwner = 'Session', @LockTimeout = 60000;
-                    SELECT @result;
-                    """;
-                locked = Convert.ToInt32(await acquire.ExecuteScalarAsync()) >= 0;
-            }
+                IF OBJECT_ID(N'dbo.UserSuggestions', N'U') IS NULL
+                    CREATE TABLE dbo.UserSuggestions (
+                        Id int IDENTITY(1,1) NOT NULL CONSTRAINT PK_UserSuggestions PRIMARY KEY,
+                        Message nvarchar(2000) NOT NULL,
+                        UserId nvarchar(450) NULL,
+                        SubmittedUtc datetime2 NOT NULL,
+                        Status nvarchar(20) NOT NULL
+                    );
+                IF OBJECT_ID(N'dbo.WebsiteActivities', N'U') IS NULL
+                    CREATE TABLE dbo.WebsiteActivities (
+                        Id bigint IDENTITY(1,1) NOT NULL CONSTRAINT PK_WebsiteActivities PRIMARY KEY,
+                        VisitorId nvarchar(80) NOT NULL,
+                        UserId nvarchar(450) NULL,
+                        ActivityType nvarchar(30) NOT NULL,
+                        PagePath nvarchar(300) NOT NULL,
+                        OccurredUtc datetime2 NOT NULL
+                    );
 
-            if (!locked)
-                throw new InvalidOperationException("Could not acquire the website activity migration lock.");
+                -- Verify the required columns before recording the migration.
+                IF COL_LENGTH('dbo.UserSuggestions', 'Id') IS NULL
+                    OR COL_LENGTH('dbo.UserSuggestions', 'Message') IS NULL
+                    OR COL_LENGTH('dbo.UserSuggestions', 'UserId') IS NULL
+                    OR COL_LENGTH('dbo.UserSuggestions', 'SubmittedUtc') IS NULL
+                    OR COL_LENGTH('dbo.UserSuggestions', 'Status') IS NULL
+                    OR COL_LENGTH('dbo.WebsiteActivities', 'Id') IS NULL
+                    OR COL_LENGTH('dbo.WebsiteActivities', 'VisitorId') IS NULL
+                    OR COL_LENGTH('dbo.WebsiteActivities', 'UserId') IS NULL
+                    OR COL_LENGTH('dbo.WebsiteActivities', 'ActivityType') IS NULL
+                    OR COL_LENGTH('dbo.WebsiteActivities', 'PagePath') IS NULL
+                    OR COL_LENGTH('dbo.WebsiteActivities', 'OccurredUtc') IS NULL
+                    THROW 50003, 'Website activity schema is incomplete.', 1;
 
-            var applied = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
-            if (applied.Contains(MigrationId))
-            {
-                logger.LogInformation("Website activity migration is already applied.");
-                return;
-            }
-
-            var known = db.Database.GetMigrations().ToArray();
-            var pending = (await db.Database.GetPendingMigrationsAsync()).ToArray();
-            if (applied.Except(known).Any() || pending.Length != 1 || pending[0] != MigrationId)
-                throw new InvalidOperationException("Website activity migration was not applied because the database migration history differs from the expected history.");
-
-            await db.GetService<IMigrator>().MigrateAsync(MigrationId);
-            logger.LogInformation("Website activity migration applied successfully.");
-        }
-        finally
-        {
-            try
-            {
-                if (locked)
-                {
-                    await using var release = connection.CreateCommand();
-                    release.CommandText = "EXEC sys.sp_releaseapplock @Resource = N'" + LockName + "', @LockOwner = 'Session';";
-                    await release.ExecuteNonQueryAsync();
-                }
-            }
-            finally
-            {
-                await db.Database.CloseConnectionAsync();
-            }
-        }
+                IF NOT EXISTS (SELECT 1 FROM dbo.__EFMigrationsHistory
+                    WHERE MigrationId = N'20261201122955_AddWebsiteActivityAndSuggestions')
+                    INSERT INTO dbo.__EFMigrationsHistory (MigrationId, ProductVersion)
+                    VALUES (N'20261201122955_AddWebsiteActivityAndSuggestions', N'8.0.22');
+                COMMIT TRANSACTION;
+            END TRY
+            BEGIN CATCH
+                IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+                THROW;
+            END CATCH;
+            """);
+        logger.LogInformation("Website activity schema is available.");
     }
 }

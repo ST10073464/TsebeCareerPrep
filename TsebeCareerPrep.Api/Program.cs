@@ -184,7 +184,15 @@ if (app.Configuration.GetValue<bool>("Deployment:ApplyWebsiteActivityMigration")
 {
     using var migrationScope = app.Services.CreateScope();
     var migrationDb = migrationScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-    await WebsiteActivityMigration.ApplyAsync(migrationDb, app.Logger);
+    try
+    {
+        await WebsiteActivityMigration.ApplyAsync(migrationDb, app.Logger);
+    }
+    catch (Exception ex)
+    {
+        // Keep the core application available if the optional upgrade fails.
+        app.Logger.LogError(ex, "Website activity migration failed. Check database permissions and schema.");
+    }
 }
 
 
@@ -318,5 +326,20 @@ app.UseAuthorization();
 // ======================================================
 
 app.MapControllers();
+
+app.MapGet("/health/website-activity", async (ApplicationDbContext db) =>
+{
+    try
+    {
+        await db.WebsiteActivities.AsNoTracking().AnyAsync();
+        await db.UserSuggestions.AsNoTracking().AnyAsync();
+        return Results.Ok(new { status = "ready" });
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "Website activity health check failed.");
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+});
 
 app.Run();
