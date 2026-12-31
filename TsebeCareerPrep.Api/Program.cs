@@ -180,6 +180,12 @@ builder.Services.AddHttpClient("OpenAI", client =>
 // ======================================================
 
 var app = builder.Build();
+if (app.Configuration.GetValue<bool>("Deployment:ApplyWebsiteActivityMigration"))
+{
+    using var migrationScope = app.Services.CreateScope();
+    var migrationDb = migrationScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    await WebsiteActivityMigration.ApplyAsync(migrationDb, app.Logger);
+}
 
 
 // ======================================================
