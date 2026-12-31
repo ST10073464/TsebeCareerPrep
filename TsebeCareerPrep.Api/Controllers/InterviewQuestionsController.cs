@@ -188,6 +188,7 @@ namespace TsebeCareerPrep.Api.Controllers
                     q.Id,
                     q.InterviewCategoryId,
                     q.QuestionText,
+                    q.SuggestedAnswer,
                     q.DifficultyLevel
                 })
                 .ToListAsync();

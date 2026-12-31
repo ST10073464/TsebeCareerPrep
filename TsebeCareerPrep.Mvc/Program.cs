@@ -40,6 +40,13 @@ builder.Services.AddControllersWithViews();
 
 builder.Services.AddHttpContextAccessor();
 
+builder.Services.AddHttpClient("PublicInterviewApi", client =>
+{
+    var apiBaseUrl = builder.Configuration["ApiSettings:BaseUrl"]
+        ?? throw new InvalidOperationException("API BaseUrl is not configured.");
+    client.BaseAddress = new Uri(apiBaseUrl);
+    client.Timeout = TimeSpan.FromSeconds(30);
+});
 builder.Services.AddHttpClient("WebsiteAnalytics", client =>
 {
     var apiBaseUrl = builder.Configuration["ApiSettings:BaseUrl"]

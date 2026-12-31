@@ -24,7 +24,13 @@
         </p>
     </div>
 
-    @if (questions.Any())
+    @if (ViewBag.QuestionsUnavailable == true)
+    {
+        <div class="alert alert-warning" role="alert">
+            Interview questions are temporarily unavailable. Please try again.
+        </div>
+    }
+    else if (questions.Any())
     {
         <div class="mb-3">
             <span class="badge bg-primary">
